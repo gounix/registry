@@ -1,0 +1,20 @@
+{{- if and .Values.mariadb.persistence.enabled .Values.mariadb.enabled }}
+kind: PersistentVolumeClaim
+apiVersion: v1
+metadata:
+  name: {{ .Values.mariadb.persistence.claimName }}
+spec:
+  accessModes:
+      - ReadWriteOnce
+  volumeMode: Filesystem
+  {{- with .Values.mariadb.persistence.storageClassName }}
+  storageClassName: {{ . }}
+  {{- end }}
+  {{- with .Values.mariadb.persistence.volumeName }}
+  volumeName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.mariadb.persistence.size }}
+{{- end }}
+

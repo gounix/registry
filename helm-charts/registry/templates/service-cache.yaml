@@ -1,0 +1,23 @@
+{{- if .Values.cache.enabled -}}
+{{- $labels := include "registry.labels" . -}}
+{{- $selectorLabels := include "registry.selectorLabels" . -}}
+{{- range .Values.cache.caches }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .service.name }}
+  labels:
+    {{- $labels | nindent 4 }}
+spec:
+  type: {{ .service.type }}
+  ports:
+    - port: {{ .service.port }}
+      targetPort: {{ .service.portName }}
+      protocol: TCP
+      name: {{ .service.portName }}
+  selector:
+    {{- $selectorLabels | nindent 4 }}
+{{- end }}
+{{- end }}
+

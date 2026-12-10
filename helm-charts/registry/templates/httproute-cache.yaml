@@ -1,0 +1,46 @@
+{{- if .Values.cache.enabled -}}
+{{- $fullName := include "registry.fullname" . -}}
+{{- $labels := include "registry.labels" . -}}
+{{- range .Values.cache.caches }}
+{{- if .httpRoute.enabled -}}
+{{- $svcPort := .service.port -}}
+{{- $svcName := .service.name -}}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .name }}
+  labels:
+    {{- $labels | nindent 4 }}
+  {{- with .httpRoute.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  parentRefs:
+    {{- with .httpRoute.parentRefs }}
+      {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- with .httpRoute.hostnames }}
+  hostnames:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    {{- range .httpRoute.rules }}
+    {{- with .matches }}
+    - matches:
+      {{- toYaml . | nindent 8 }}
+    {{- end }}
+    {{- with .filters }}
+      filters:
+      {{- toYaml . | nindent 8 }}
+    {{- end }}
+      backendRefs:
+        - name: {{ $svcName }}
+          port: {{ $svcPort }}
+          weight: 1
+{{- end }} {{/* range .httpRoute.rules */}}
+{{- end }} {{/* if .httpRoute.enabled */}}
+{{ end }} {{/* range .Values.cache.caches */}}
+{{- end }} {{/* if .Values.cache.enabled */}}
+

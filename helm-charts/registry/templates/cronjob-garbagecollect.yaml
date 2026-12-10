@@ -1,0 +1,45 @@
+{{- if .Values.garbagecollect.enabled -}}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "registry.fullname" . }}-garbagecollect
+spec:
+  schedule: {{ .Values.garbagecollect.schedule }}
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          {{- with .Values.podSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          containers:
+          - name: {{ include "registry.fullname" . }}-verify
+            {{- with .Values.securityContext }}
+            securityContext:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
+            image: "{{ .Values.garbagecollect.image.repository }}:{{ .Values.garbagecollect.image.tag | default .Chart.AppVersion }}"
+            imagePullPolicy: {{ .Values.garbagecollect.image.pullPolicy }}
+            env:
+            {{- range $key, $value := .Values.garbagecollect.env }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+            - name: DBUSER
+              valueFrom:
+                secretKeyRef:
+                  name: "mariadb-credentials"
+                  key: "user"
+            - name: DBPASSWD
+              valueFrom:
+                secretKeyRef:
+                  name: "mariadb-credentials"
+                  key: "password"
+            {{- with .Values.resources }}
+            resources:
+              {{- toYaml . | nindent 14 }}
+            {{- end }}
+          restartPolicy: OnFailure
+{{- end }}
+

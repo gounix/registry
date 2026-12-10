@@ -1,0 +1,11 @@
+{{- if .Values.mariadb.enabled -}}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "registry.fullname" . }}-mariadb
+data:
+  mysqld: |
+{{ .Values.mariadb.conf.mysqld | indent 4}}
+{{- end }}
+

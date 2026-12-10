@@ -1,0 +1,319 @@
+# Default values for registry.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+# This will set the replicaset count more information can be found here: https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/
+replicaCount: 1
+
+garbagecollect:
+  enabled: true
+  image:
+    repository: gounix/registry-garbagecollect
+    pullPolicy: Always
+    tag: "1.0.0"
+  schedule: "0 8 * * *"
+  env:
+    GIN_MODE: release
+    TZ: Europe/Amsterdam
+    DBSERVER: registry-mariadb
+    DBNAME: registry
+    REGISTRY_SCHEME: https
+    REGISTRY_TLSVERIFY: true
+    REGISTRY_NAME: registry.gounix.nl
+    UPLOAD_CLEANUP_HOURS: 1
+    VERIFY_MSG_CLEANUP_DAYS: 5
+    GC_MSG_CLEANUP_DAYS: 5
+
+verify:
+  enabled: true
+  image:
+    repository: gounix/registry-verify
+    pullPolicy: Always
+    tag: "1.0.0"
+  schedule: "0 6 * * *"
+  env:
+    GIN_MODE: release
+    GOMEMLIMIT: 1GiB
+    TZ: Europe/Amsterdam
+    DBSERVER: registry-mariadb
+    DBNAME: registry
+    REGISTRY_SCHEME: https
+    REGISTRY_TLSVERIFY: true
+    REGISTRY_NAME: registry.gounix.nl
+    BLACKLIST: "^docker-cache/.*$,^quay-cache/.*$"
+
+mariadb:
+  enabled: true
+  persistence:
+    enabled: true
+    size: 10Gi
+    claimName: pvc-gounix-registry
+    storageClass:
+    volumeName: pv-gounix-registry
+    mountPath: /var/lib/mysql
+    subPath: mysql
+  volumes: []
+  volumeMounts: []
+  image:
+    repository: mariadb
+    pullPolicy: Always
+    tag: "12.3.3"
+  conf:
+    mysqld: |
+      [mysqld]
+      #examples
+      #max_allowed_packet = 500M
+      #innodb_buffer_pool_size = 2G
+  env:
+    TZ: Europe/Amsterdam
+    MARIADB_DATABASE: registry
+  service:
+    name: mariadb
+    type: NodePort
+    port: 3306
+    portName: mariadb
+  volumeMounts:
+     - name: mysqld-config
+       mountPath: /etc/mysql/conf.d/mysqld.cnf
+       subPath: mysqld.cnf
+  volumes:
+     - name: mysqld-config
+       configMap:
+         name: gounix-registry-mariadb
+         items:
+           - key: mysqld
+             path: mysqld.cnf
+
+cache:
+  enabled: true
+  caches:
+    - name: docker-cache
+      image:
+        repository: gounix/registry-cache
+        pullPolicy: Always
+        tag: "1.0.0"
+      env:
+        GIN_MODE: release
+        TZ: Europe/Amsterdam
+        CACHE_PORT: 8090
+        CACHE_DIR: docker-cache
+        CACHE_PARENT: registry
+        CACHE_PARENT_SCHEME: http
+        CACHE_PARENT_TLSVERIFY: false
+        CACHE_SRC: "registry-1.docker.io"
+        CACHE_SRC_SCHEME: https
+        CACHE_SRC_TLSVERIFY: true
+      service:
+        name: "docker-cache"
+        type: ClusterIP
+        port: 8090
+        portName: "docker-cache"
+      livenessProbe:
+        httpGet:
+          path: /health
+          port: "docker-cache"
+      readinessProbe:
+        httpGet:
+          path: /health
+          port: "docker-cache"
+      httpRoute:
+        # HTTPRoute enabled.
+        enabled: true
+        # HTTPRoute annotations.
+        annotations: {}
+        # Which Gateways this Route is attached to.
+        parentRefs:
+        - name: traefik
+          sectionName: web
+          namespace: traefik
+        # Hostnames matching HTTP header.
+        hostnames:
+        - cache.int.gounix.nl
+        # List of rules and filters applied.
+        rules:
+        - matches:
+          - path:
+              type: PathPrefix
+              value: /
+      resources:
+         limits:
+           cpu: 1
+           memory: 500Mi
+         requests:
+           cpu: 100m
+           memory: 100Mi
+    - name: quay-cache
+      image:
+        repository: gounix/registry-cache
+        pullPolicy: Always
+        tag: "1.0.0"
+      env:
+        GIN_MODE: release
+        CACHE_PORT: 8091
+        CACHE_DIR: quay-cache
+        CACHE_PARENT: registry
+        CACHE_PARENT_SCHEME: https
+        CACHE_PARENT_TLSVERIFY: true
+        CACHE_SRC: "quay.io"
+        CACHE_SRC_SCHEME: https
+        CACHE_SRC_TLSVERIFY: true
+      service:
+        name: "quay-cache"
+        type: ClusterIP
+        port: 8091
+        portName: "quay-cache"
+      livenessProbe:
+        httpGet:
+          path: /health
+          port: "quay-cache"
+      readinessProbe:
+        httpGet:
+          path: /health
+          port: "quay-cache"
+      httpRoute:
+        # HTTPRoute enabled.
+        enabled: true
+        # HTTPRoute annotations.
+        annotations: {}
+        # Which Gateways this Route is attached to.
+        parentRefs:
+        - name: traefik
+          sectionName: web
+          namespace: traefik
+        # Hostnames matching HTTP header.
+        hostnames:
+        - cache2.int.gounix.nl
+        # List of rules and filters applied.
+        rules:
+        - matches:
+          - path:
+              type: PathPrefix
+              value: /
+      resources:
+         limits:
+           cpu: 1
+           memory: 500Mi
+         requests:
+           cpu: 100m
+           memory: 100Mi
+
+registry:
+  enabled: true
+  image:
+    repository: gounix/registry
+    # This sets the pull policy for images.
+    pullPolicy: Always
+    # Overrides the image tag whose default is the chart appVersion.
+    tag: "1.0.0"
+  env:
+    GIN_MODE: release
+    TZ: Europe/Amsterdam
+    DBSERVER: registry-mariadb
+    DBNAME: registry
+    REGISTRY_SCHEME: ""
+    REGISTRY_TLSVERIFY: true
+    REGISTRY_NAME: ""
+    ACCESS_CONTROL_ALLOW_ORIGIN: "http://registry.int.gounix.nl"
+  service:
+    type: ClusterIP
+    port: 8080
+  livenessProbe: 
+    httpGet:
+      path: /health
+      port: httpalt
+  readinessProbe:
+    httpGet:
+      path: /health
+      port: httpalt
+  httpRoute:
+    # HTTPRoute enabled.
+    enabled: true
+    # HTTPRoute annotations.
+    annotations: {}
+    # Which Gateways this Route is attached to.
+    parentRefs:
+    - name: traefik
+      sectionName: web
+      namespace: traefik
+    # Hostnames matching HTTP header.
+    hostnames:
+    - gounix-registry.int.gounix.nl
+    # List of rules and filters applied.
+    rules:
+    - matches:
+      - path:
+          type: PathPrefix
+          value: /
+  resources:
+     limits:
+       cpu: 1
+       memory: 200Mi
+     requests:
+       cpu: 100m
+       memory: 200Mi
+
+# This sets the container image more information can be found here: https://kubernetes.io/docs/concepts/containers/images/
+
+# This is for the secrets for pulling an image from a private repository more information can be found here: https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/
+imagePullSecrets: []
+# This is to override the chart name.
+nameOverride: ""
+fullnameOverride: ""
+
+# This section builds out the service account more information can be found here: https://kubernetes.io/docs/concepts/security/service-accounts/
+serviceAccount:
+  # Specifies whether a service account should be created.
+  create: true
+  # Automatically mount a ServiceAccount's API credentials?
+  automount: true
+  # Annotations to add to the service account.
+  annotations: {}
+  # The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template.
+  name: ""
+
+# This is for setting Kubernetes Annotations to a Pod.
+# For more information checkout: https://kubernetes.io/docs/concepts/overview/working-with-objects/annotations/
+podAnnotations: {}
+# This is for setting Kubernetes Labels to a Pod.
+# For more information checkout: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/
+podLabels: {}
+
+podSecurityContext: {}
+  # fsGroup: 2000
+
+securityContext: {}
+  # capabilities:
+  #   drop:
+  #   - ALL
+  # readOnlyRootFilesystem: true
+  # runAsNonRoot: true
+  # runAsUser: 1000
+
+
+# This section is for setting up autoscaling more information can be found here: https://kubernetes.io/docs/concepts/workloads/autoscaling/
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 100
+  targetCPUUtilizationPercentage: 80
+  # targetMemoryUtilizationPercentage: 80
+
+# Additional volumes on the output Deployment definition.
+volumes: []
+  # - name: foo
+  #   secret:
+  #     secretName: mysecret
+  #     optional: false
+
+# Additional volumeMounts on the output Deployment definition.
+volumeMounts: []
+  # - name: foo
+  #   mountPath: "/etc/foo"
+  #   readOnly: true
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
