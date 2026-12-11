@@ -6,7 +6,7 @@
 replicaCount: 1
 
 garbagecollect:
-  enabled: true
+  enabled: false
   image:
     repository: gounix/registry-garbagecollect
     pullPolicy: Always
@@ -25,7 +25,7 @@ garbagecollect:
     GC_MSG_CLEANUP_DAYS: 5
 
 verify:
-  enabled: true
+  enabled: false
   image:
     repository: gounix/registry-verify
     pullPolicy: Always
@@ -47,9 +47,9 @@ mariadb:
   persistence:
     enabled: true
     size: 10Gi
-    claimName: pvc-gounix-registry
+    claimName: pvc-registry
     storageClass:
-    volumeName: pv-gounix-registry
+    volumeName: pv-registry
     mountPath: /var/lib/mysql
     subPath: mysql
   volumes: []
@@ -79,13 +79,13 @@ mariadb:
   volumes:
      - name: mysqld-config
        configMap:
-         name: gounix-registry-mariadb
+         name: registry-mariadb
          items:
            - key: mysqld
              path: mysqld.cnf
 
 cache:
-  enabled: true
+  enabled: false
   caches:
     - name: docker-cache
       image:
@@ -128,7 +128,7 @@ cache:
           namespace: traefik
         # Hostnames matching HTTP header.
         hostnames:
-        - cache.int.gounix.nl
+        - docker-cache.example.com
         # List of rules and filters applied.
         rules:
         - matches:
@@ -182,7 +182,7 @@ cache:
           namespace: traefik
         # Hostnames matching HTTP header.
         hostnames:
-        - cache2.int.gounix.nl
+        - quay-cache.example.com
         # List of rules and filters applied.
         rules:
         - matches:
@@ -213,7 +213,8 @@ registry:
     REGISTRY_SCHEME: ""
     REGISTRY_TLSVERIFY: true
     REGISTRY_NAME: ""
-    ACCESS_CONTROL_ALLOW_ORIGIN: "http://registry.int.gounix.nl"
+    # Needed for docker-registry-ui, otherwise leave blank
+    ACCESS_CONTROL_ALLOW_ORIGIN: "https://docker-registry-ui.example.com"
   service:
     type: ClusterIP
     port: 8080
@@ -237,7 +238,7 @@ registry:
       namespace: traefik
     # Hostnames matching HTTP header.
     hostnames:
-    - gounix-registry.int.gounix.nl
+    - registry.example.com
     # List of rules and filters applied.
     rules:
     - matches:
