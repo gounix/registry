@@ -30,7 +30,12 @@ import (
 	"log/slog"
 )
 
-func health(c *gin.Context) {
+func liveness(c *gin.Context) {
+	slog.Info("main.liveness", "code", http.StatusOK, "message", "OK")
+	c.JSON(http.StatusOK, gin.H{ "message": OK, })
+}
+
+func readiness(c *gin.Context) {
 
 	message := "OK"
 	code := http.StatusOK
@@ -39,9 +44,9 @@ func health(c *gin.Context) {
 	if err != nil {
 		message = err.Error()
 		code = http.StatusInternalServerError
-		slog.Error("main.health", "code", code, "message", message)
+		slog.Error("main.readiness", "code", code, "message", message)
 	} else {
-		slog.Info("main.health", "code", code, "message", message)
+		slog.Info("main.readiness", "code", code, "message", message)
 	}
 	c.JSON(code, gin.H{ "message": message, })
 }
@@ -54,7 +59,8 @@ func main() {
         InitDb()
 
         router := gin.Default()
-	router.GET("/health", health)
+	router.GET("/liveness", liveness)
+	router.GET("/readiness", readiness)
 
         router.GET("/v2/*action", myGetRouter)
         router.HEAD("/v2/*action", myHeadRouter)
