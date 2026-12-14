@@ -5,6 +5,7 @@ metadata:
   name: {{ include "registry.fullname" . }}-verify
 spec:
   schedule: {{ .Values.verify.schedule }}
+  timeZone: {{ .Values.verify.timeZone }}
   jobTemplate:
     spec:
       template:

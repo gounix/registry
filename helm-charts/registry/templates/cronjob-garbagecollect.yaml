@@ -5,6 +5,7 @@ metadata:
   name: {{ include "registry.fullname" . }}-garbagecollect
 spec:
   schedule: {{ .Values.garbagecollect.schedule }}
+  timeZone: {{ .Values.garbagecollect.timeZone }}
   jobTemplate:
     spec:
       template:
