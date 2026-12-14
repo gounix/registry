@@ -210,9 +210,6 @@ registry:
     TZ: Europe/Amsterdam
     DBSERVER: registry-mariadb
     DBNAME: registry
-    REGISTRY_SCHEME: ""
-    REGISTRY_TLSVERIFY: true
-    REGISTRY_NAME: ""
     # Needed for docker-registry-ui, otherwise leave blank
     ACCESS_CONTROL_ALLOW_ORIGIN: "https://docker-registry-ui.example.com"
   service:
