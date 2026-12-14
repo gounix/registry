@@ -23,11 +23,11 @@
 #
 
 IMAGE=gounix/registry
-IMAGE_VERSION=1.0.0
+IMAGE_VERSION=1.0.1
 GOVERSION=1.26
 
 
-build-date: ../main/main.go ../main/blob.go ../main/catalog.go ../main/db.go ../main/env_registry.go ../main/manifest.go ../main/router.go ../main/types.go
+build-date: ../main/main.go ../main/blob.go ../main/catalog.go ../main/db.go ../main/env_registry.go ../main/manifest.go ../main/router.go ../main/types.go Makefile
 	(cd .. && buildah build -f registry/Dockerfile --build-arg GOVERSION=${GOVERSION} --build-arg IMAGE_VERSION=${IMAGE_VERSION} -t ${IMAGE}:${IMAGE_VERSION} .)
 	buildah push ${IMAGE}:${IMAGE_VERSION} ${IMAGE}:${IMAGE_VERSION}
 	touch build-date

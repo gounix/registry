@@ -37,9 +37,6 @@ type (
 		Dbpasswd                 string   `env:"DBPASSWD,required"`
 		Dbname                   string   `env:"DBNAME,required"`
 		Dbtype                   string   `env:"DBTYPE" default:"mysql"`
-		RegistryScheme           string   `env:"REGISTRY_SCHEME,required"`
-		RegistryTlsverify        bool     `env:"REGISTRY_TLSVERIFY,required"`
-		RegistryName             string   `env:"REGISTRY_NAME,required"`
 		AccessControlAllowOrigin string   `env:"ACCESS_CONTROL_ALLOW_ORIGIN,required"`
 	}
 )
@@ -54,6 +51,5 @@ func getEnv() {
         }
 
         slog.Info("getEnv", "DBTYPE", Env.Dbtype, "DBSERVER", Env.Dbserver, "DBUSER", Env.Dbuser, "DBPASSWD", "<masked>", "DBNAME", Env.Dbname)
-	slog.Info("getEnv", "REGISTRY_SCHEME", Env.RegistryScheme, "REGISTRY_TLSVERIFY", Env.RegistryTlsverify, "REGISTRY_NAME", Env.RegistryName)
 	slog.Info("getEnv", "ACCESS_CONTROL_ALLOW_ORIGIN", Env.AccessControlAllowOrigin)
 }
