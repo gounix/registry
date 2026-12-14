@@ -17,9 +17,9 @@ garbagecollect:
     TZ: Europe/Amsterdam
     DBSERVER: registry-mariadb
     DBNAME: registry
-    REGISTRY_SCHEME: https
-    REGISTRY_TLSVERIFY: true
-    REGISTRY_NAME: registry.gounix.nl
+    REGISTRY_SCHEME: http
+    REGISTRY_TLSVERIFY: false
+    REGISTRY_NAME: registry
     UPLOAD_CLEANUP_HOURS: 1
     VERIFY_MSG_CLEANUP_DAYS: 5
     GC_MSG_CLEANUP_DAYS: 5
@@ -37,16 +37,16 @@ verify:
     TZ: Europe/Amsterdam
     DBSERVER: registry-mariadb
     DBNAME: registry
-    REGISTRY_SCHEME: https
-    REGISTRY_TLSVERIFY: true
-    REGISTRY_NAME: registry.gounix.nl
+    REGISTRY_SCHEME: http
+    REGISTRY_TLSVERIFY: false
+    REGISTRY_NAME: registry
     BLACKLIST: "^docker-cache/.*$,^quay-cache/.*$"
 
 mariadb:
   enabled: true
   persistence:
     enabled: true
-    size: 10Gi
+    size: 50Gi
     claimName: pvc-registry
     storageClass:
     volumeName: pv-registry
