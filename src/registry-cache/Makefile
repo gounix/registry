@@ -23,7 +23,7 @@
 #
 
 IMAGE=gounix/registry-cache
-IMAGE_VERSION=1.0.1
+IMAGE_VERSION=1.0.2
 GOVERSION=1.26
 
 

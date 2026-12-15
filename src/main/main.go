@@ -32,7 +32,7 @@ import (
 
 func liveness(c *gin.Context) {
 	slog.Info("main.liveness", "code", http.StatusOK, "message", "OK")
-	c.JSON(http.StatusOK, gin.H{ "message": OK, })
+	c.JSON(http.StatusOK, gin.H{ "message": "OK" })
 }
 
 func readiness(c *gin.Context) {

@@ -159,7 +159,6 @@ func doRequest(c *gin.Context, client *http.Client, req *http.Request, project s
 			return &http.Response{}, false
 		}
 
-
 		slog.Info("doRequest", "status", resp.StatusCode)
 		if resp.StatusCode == http.StatusOK {
 			// do not close, will be done in the caller
@@ -327,16 +326,44 @@ func cacheGetRouter(c *gin.Context) {
 
 }
 
+func liveness(c *gin.Context) {
+        slog.Info("liveness", "code", http.StatusOK, "message", "OK")
+        c.JSON(http.StatusOK, gin.H{ "message": "OK" })
+}
+
+func readiness(c *gin.Context) {
+	url := fmt.Sprintf("%s://%s/readiness", Env.CacheParentScheme, Env.CacheParent)
+        slog.Info("readiness", "url", url)
+
+        customTransport := http.DefaultTransport.(*http.Transport).Clone()
+        customTransport.TLSClientConfig = &tls.Config{InsecureSkipVerify: ! Env.CacheParentTlsVerify}
+
+        client := &http.Client{Transport: customTransport}
+        req, _ := http.NewRequest("GET", url, nil)
+	resp, err := client.Do(req)
+	if err != nil {
+		slog.Error("readiness", "client.do error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "registry not ready"})
+		return
+	}
+	defer resp.Body.Close()
+
+	slog.Info("readiness", "status", resp.StatusCode)
+	if resp.StatusCode != http.StatusOK {
+		slog.Error("readiness", "resp.StatusCode", resp.StatusCode)
+		c.JSON(http.StatusInternalServerError, gin.H{"message": "registry not ready"})
+		return
+	}
+        c.JSON(http.StatusOK, gin.H{ "message": "OK", })
+}
+
 func main() {
 	slog.Info("cache started", "version", "Development-version", "go", "Golang-version")
         getEnv()
 
         router := gin.Default()
-	router.GET("/health", func(c *gin.Context) {
-                c.JSON(http.StatusOK, gin.H{
-                        "message": "pong",
-                })
-        })
+	router.GET("/liveness", liveness)
+	router.GET("/readiness", readiness)
 
         router.GET("/v2/*action", cacheGetRouter)
         router.HEAD("/v2/*action", cacheHeadRouter)
