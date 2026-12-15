@@ -57,7 +57,7 @@ mariadb:
   image:
     repository: mariadb
     pullPolicy: Always
-    tag: "12.3.3"
+    tag: "13.1.2"
   conf:
     mysqld: |
       [mysqld]
