@@ -69,7 +69,7 @@ mariadb:
     MARIADB_DATABASE: registry
   service:
     name: mariadb
-    type: NodePort
+    type: ClusterIP
     port: 3306
     portName: mariadb
   volumeMounts:
