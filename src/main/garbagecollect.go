@@ -25,6 +25,7 @@ SOFTWARE.
 package main
 
 import (
+	"encoding/json"
 	"fmt"
         "github.com/gounix/goregistry/v2"
         "log/slog"
@@ -32,59 +33,99 @@ import (
 	"time"
 )
 
-func GCManifest(reg goregistry.RegistryT, mediaType string, digest string) []string {
+func GCManifest(img string, digest string) []string {
 	// returns a list of referenced digests for a manifest
 	var list = []string{}
+	var man goregistry.JsonManifestT
 
-        slog.Info("GCManifest", "mediaType", mediaType, "digest", digest)
-        ret, err := reg.GetManifest(mediaType, digest)
-        if err != nil {
-                slog.Error("GCManifest", "mediaType", mediaType, "digest", digest, "err", err)
-                return list
-        }
+        slog.Info("GCManifest", "img", img, "digest", digest)
+	manifest, err := manifestFromDb(img, digest)
+	if err != nil {
+		slog.Error("GCManifest manifestFromDb", "err", err)
+		return []string{}
+	}
+	err = json.Unmarshal(manifest.Data, &man)
+	if err != nil {
+		slog.Info("GCManifest unmarshal", "err", err)
+		return []string{}
+	}
 
-        for _, layer := range ret.Json.Layers {
+        for _, layer := range man.Layers {
                 slog.Info("GCManifest", "used", layer.Digest)
 		list = append(list, layer.Digest)
         }
-        slog.Info("GCManifest", "used", ret.Json.Config.Digest)
-	list = append(list, ret.Json.Config.Digest)
+        slog.Info("GCManifest config digest", "used", man.Config.Digest)
+	list = append(list, man.Config.Digest)
 
-        slog.Info("GCManifest", "used", ret.Digest)
-	list = append(list, ret.Digest)
+        slog.Info("GCManifest manifest itself", "used", digest)
+	list = append(list, digest)
 
 	return list
 }
 
-func GCManifestList(reg goregistry.RegistryT, img string, tag string) []string {
+func GCManifestList(img string, tag string) []string {
 	// returns a list of referenced digests for a manifestlist
 	var list = []string{}
 
         slog.Info("GCManifestList", "img", img, "tag", tag)
-        ret, err := reg.GetManifestList(tag)
-        if err != nil {
-                list = GCManifest(reg, "application/vnd.docker.distribution.manifest.v2+json,application/vnd.oci.image.manifest.v1+json", tag)
+	digest, err := tagToDigestFromDb(img, tag)
+	if err != nil {
+		slog.Error("GCManifestList tagToDigestFromDb", "err", err)
+		return []string{}
+	}
+	manifest, err := manifestFromDb(img, digest)
+	if err != nil {
+		slog.Error("GCManifestList manifestFromDb", "err", err)
+		return []string{}
+	}
+
+	if manifest.MediaType == "application/vnd.docker.distribution.manifest.list.v2+json" ||
+           manifest.MediaType == "application/vnd.oci.image.index.v1+json" {
+		// manifest list
+		var manL goregistry.JsonManifestListT
+		err = json.Unmarshal(manifest.Data, &manL)
+		if err != nil {
+			slog.Info("GCManifestList unmarshal", "err", err)
+			return []string{}
+		}
+		for _, entry := range manL.Manifest {
+			lst := GCManifest(img, entry.Digest)
+			list = append(list, lst...)
+		}
+		list = append(list, digest)
+		slog.Info("GCManifestList", "list", list)
+		return list
+	} else if manifest.MediaType == "application/vnd.docker.distribution.manifest.v2+json" ||
+	          manifest.MediaType == "application/vnd.oci.image.manifest.v1+json" {
+		// single manifest
+                list = GCManifest(img, digest)
 		slog.Info("GCManifestList", "list", list)
                 return list
-        }
+	} else if manifest.MediaType == "" {
+		slog.Error("GCManifestList manifestFromDb no rows")
+		return []string{}
+	} else {
+		// something completely different
+		slog.Error("GCManifestList ignoring", "MediaType", manifest.MediaType)
+		return []string{}
+	}
 
-        for _, entry := range ret.Json.Manifest {
-		lst := GCManifest(reg, entry.MediaType, entry.Digest)
-		list = append(list, lst...)
-        }
-	list = append(list, ret.Digest)
-        slog.Info("GCManifestList", "list", list)
-	return list
+	// not reached
+	return []string{}
 }
 
-func GCImage(reg goregistry.RegistryT, img string) []string {
+func GCImage(img string) []string {
 	var list = []string{}
 
-	reg.Image = img
-	tagList,_ := reg.GetVersions("^.*$", false)
+	tagList, err := tagsFromDb(img)
+	if err != nil {
+		slog.Error("GCImage", "err", err)
+		return []string{}
+	}
+
 	for _, tag := range tagList {
 		slog.Info("GCImage", "img", img, "tag", tag)
-		lst := GCManifestList(reg, img, tag)
+		lst := GCManifestList(img, tag)
 		list = append(list, lst...)
 	}
 	return list
@@ -124,19 +165,18 @@ func removeUnusedBlobs(catalogList []string, blobList []string) {
 	}
 }
 
-func garbageCollect(reg goregistry.RegistryT) {
+func garbageCollect() {
 	start := time.Now()
-	reg.AcquireCatalogToken()
-        catalogList, err := reg.GetCatalog(".*", false)
+	catalogList, err := repositoriesFromDb()
         if err != nil {
-                slog.Error("garbageCollect reg.GetCatalog", "err", err)
+                slog.Error("garbageCollect repositoriesFromDb", "err", err)
 		return
         }
         slog.Info("garbageCollect", "names", catalogList)
 
 	// cleanup unused digests for each image
         for _, img := range catalogList {
-		usedList := GCImage(reg, img)
+		usedList := GCImage(img)
 		storedList , err := listBlobs(img)
 		if err != nil {
 			slog.Error("garbageCollect listBlobs", "err", err)
@@ -188,7 +228,6 @@ func garbageCollect(reg goregistry.RegistryT) {
 }
 
 func main() {
-	var reg goregistry.RegistryT
 
 	getEnv()
 	err := InitDb()
@@ -201,12 +240,5 @@ func main() {
         slog.Info(startMsg)
         insertGCMessage(startMsg)
 
-        reg.Scheme = Env.RegistryScheme
-        reg.TlsVerify = Env.RegistryTlsverify
-        reg.Host = Env.RegistryName
-        reg.Image = ""
-        reg.Regcred.User = ""
-        reg.Regcred.Passwd = ""
-
-	garbageCollect(reg)
+	garbageCollect()
 }

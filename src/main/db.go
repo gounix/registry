@@ -166,6 +166,26 @@ func tagsFromDb(name string) (tagList, error) {
 
 }
 
+func tagToDigestFromDb(name string, tag string) (string, error) {
+        var digest string
+
+	start := time.Now()
+	qid := randstr.AlphaLower(10)
+        query := fmt.Sprintf("SELECT digest FROM catalog WHERE name = '%s' AND tag = '%s'", name, tag)
+        slog.Info("tagToDigestFromDb", "qid", qid, "query", query)
+        rows := db.QueryRow(query)
+
+        err := rows.Scan(&digest)
+        if err != nil {
+                slog.Error("tagToDigestFromDb: mysql scan", "qid", qid, "error", err)
+                return "", err
+        }
+	elapsed := time.Since(start)
+        slog.Info("tagToDigestFromDb", "qid", qid, "digest", digest, "elapsed", elapsed.Seconds())
+        return digest, nil
+
+}
+
 func manifestFromDb(name string, tag string) (ManifestT, error) {
         var query string
         var attr ManifestT
@@ -324,7 +344,7 @@ func storeUploadedBlob(uuid string, mediaType string, digest string) (int64, err
 }
 
 func cleanupUploadSessions(interval int) (int64, error) {
-	stmt := fmt.Sprintf("DELETE FROM %s WHERE ts < NOW() - INTERVAL %d HOUR AND digest NOT LIKE 'sha256:%'", blobTable, interval)
+	stmt := fmt.Sprintf("DELETE FROM %s WHERE ts < NOW() - INTERVAL %d HOUR AND digest NOT LIKE 'sha256:%%'", blobTable, interval)
         slog.Info("deleteUploadSession", "stmt", stmt)
         return ExecStmt(stmt)
 }
@@ -468,14 +488,18 @@ func listImgOfBlobs() ([]string, error) {
 }
 
 func deleteBlob(name string, digest string) (int64, error) {
+
         stmt := fmt.Sprintf("DELETE FROM %s WHERE name = '%s' AND digest = '%s'", blobTable, name, digest)
         slog.Info("deleteBlob", "stmt", stmt)
+
         return ExecStmt(stmt)
 }
 
 func deleteBlobByName(name string) (int64, error) {
+
         stmt := fmt.Sprintf("DELETE FROM %s WHERE name = '%s'", blobTable, name)
         slog.Info("deleteBlob", "stmt", stmt)
+
         return ExecStmt(stmt)
 }
 
@@ -484,12 +508,15 @@ func insertGCMessage(message string) (int64, error) {
 
         stmt := fmt.Sprintf("INSERT INTO %s (message, ts) VALUES ('%s', NOW())", gcTable, message)
         slog.Info("insertGCMessage", "stmt", stmt)
+
         return ExecStmt(stmt)
 }
 
 func cleanupGCMessages(interval int) (int64, error) {
+
         stmt := fmt.Sprintf("DELETE FROM %s WHERE ts < NOW() - INTERVAL %d DAY", gcTable, interval)
         slog.Info("cleanupGCMessages", "stmt", stmt)
+
         return ExecStmt(stmt)
 }
 // verify functions
@@ -497,11 +524,14 @@ func insertVerifyMessage(message string) (int64, error) {
 
         stmt := fmt.Sprintf("INSERT INTO %s (message) VALUES ('%s')", verifyTable, message)
         slog.Info("insertVerifyMessage", "stmt", stmt)
+
         return ExecStmt(stmt)
 }
 
 func cleanupVerifyMessages(interval int) (int64, error) {
+
         stmt := fmt.Sprintf("DELETE FROM %s WHERE ts < NOW() - INTERVAL %d DAY", verifyTable, interval)
         slog.Info("cleanupVerifyMessages", "stmt", stmt)
+
         return ExecStmt(stmt)
 }
