@@ -17,9 +17,6 @@ garbagecollect:
     GIN_MODE: release
     DBSERVER: registry-mariadb
     DBNAME: registry
-    REGISTRY_SCHEME: http
-    REGISTRY_TLSVERIFY: false
-    REGISTRY_NAME: registry
     UPLOAD_CLEANUP_HOURS: 1
     VERIFY_MSG_CLEANUP_DAYS: 5
     GC_MSG_CLEANUP_DAYS: 5
