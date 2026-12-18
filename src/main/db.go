@@ -288,6 +288,31 @@ func streamBlobFromDb(name string, digest string, w io.Writer) {
         return 
 }
 
+func verifyDigestDb(name string, digest string) (bool, error) {
+        var stored string
+	var computed string
+
+	start := time.Now()
+	qid := randstr.AlphaLower(10)
+	query := fmt.Sprintf("SELECT digest, CONCAT('sha256:',SHA2(GROUP_CONCAT(data ORDER BY id ASC SEPARATOR ''),256)) FROM %s WHERE digest = '%s' AND name = '%s'", blobTable, digest, name)
+        slog.Info("verifyDigestDb", "qid", qid, "query", query)
+
+	rows := db.QueryRow(query)
+
+        err := rows.Scan(&stored, &computed)
+        if err != nil {
+		slog.Error("verifyDigestDb: mysql scan", "qid", qid, "error", err)
+		return true, err
+        }
+
+	ret := (stored == computed)
+	slog.Info("verifyDigestDb", "stored", stored, "computed", computed, "qid", qid)
+
+        elapsed := time.Since(start)
+        slog.Info("verifyDigestDb returning", "ret", ret, "qid", qid, "elapsed", elapsed.Seconds())
+        return ret, nil
+}
+
 func ExecStmt(stmt string) (int64, error) {
         var err error
         var result sql.Result

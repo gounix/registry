@@ -34,9 +34,6 @@ verify:
     GOMEMLIMIT: 1GiB
     DBSERVER: registry-mariadb
     DBNAME: registry
-    REGISTRY_SCHEME: http
-    REGISTRY_TLSVERIFY: false
-    REGISTRY_NAME: registry
     BLACKLIST: "^docker-cache/.*$,^quay-cache/.*$"
 
 mariadb:

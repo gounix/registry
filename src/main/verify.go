@@ -25,7 +25,7 @@ SOFTWARE.
 package main
 
 import (
-	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"github.com/gounix/goregistry/v2"
 	"log/slog"
@@ -34,86 +34,129 @@ import (
 	"time"
 )
 
-func verifySum(image string, stored string, computed string) bool {
-	if stored != computed {
-		slog.Error("verifySum", "image", image, "stored", stored, "computed", computed, "ok", stored == computed)
-		// invalid digest of a blob is a fatal error
-		str := fmt.Sprintf("FATAL image: %s digest does not match", image)
-		insertVerifyMessage(str)
-	} else {
-		slog.Info("verifySum", "image", image, "stored", stored, "computed", computed, "ok", stored == computed)
-	}
-	return stored == computed
-}
-
-func verifyBlob(srcReg goregistry.RegistryT, mediaType string, digest string) (bool, error) {
+func verifyBlob(img string, digest string) (bool, error) {
 	// return false on fatal error so the image will be removed
-	slog.Info("verifyBlob", "mediaType", mediaType, "digest", digest)
-	blob, err := srcReg.GetBlob(mediaType, digest)
+	ok, err := verifyDigestDb(img, digest)
 	if err != nil {
-		slog.Error("verifyBlob", "mediaType", mediaType, "digest", digest, "err", err)
-		// missing blob is a fatal error
-		str := fmt.Sprintf("FATAL image: %s cannot read blob %s", srcReg.Image, digest)
-		insertVerifyMessage(str)
-		return false, err
+		slog.Error("verifyBlob", "img", img, "digest", digest, "err", err)
+		return ok, err
 	}
-	sum := sha256.Sum256(blob.Raw)
-	ok := verifySum(srcReg.Image, digest, fmt.Sprintf("sha256:%x", sum))
-	slog.Info("verifyBlob", "mediaType", mediaType, "digest", digest, "ok", ok)
-	return ok, nil
+	if ! ok {
+		str := fmt.Sprintf("FATAL image: %s digest does not match", img)
+		insertVerifyMessage(str)
+	}
+	slog.Info("verifyBlob", "img", img, "digest", digest, "ok", ok)
+	return ok, err
 }
 
-func verifyManifest(srcReg goregistry.RegistryT, mediaType string, digest string, descr string) bool {
-	slog.Info("verifyManifest", "mediaType", mediaType, "digest", digest, "descr", descr)
-	ret, err := srcReg.GetManifest(mediaType, digest)
-	if err != nil {
-		slog.Error("verifyManifest", "mediaType", mediaType, "digest", digest, "err", err)
-		// missing manifest(for a specific architecture) is a warning
-		str := fmt.Sprintf("WARNING image: %s cannot read manifest %s %s", srcReg.Image, digest, descr)
+func verifyManifest(img string, digest string, descr string) bool {
+	var man goregistry.JsonManifestT
+
+	slog.Info("verifyManifest", "digest", digest, "descr", descr)
+	manifest, err := manifestFromDb(img, digest)
+        if err != nil {
+                slog.Error("verifyManifest manifestFromDb", "err", err)
+                // a temporary error, like a db server with problems
+		str := fmt.Sprintf("WARNING image: %s cannot read manifest %s %s", img, digest, descr)
 		insertVerifyMessage(str)
-		return true
+                return true
+        }
+	if manifest.Digest == "" {
+		str := fmt.Sprintf("FATAL image: %s empty manifest %s", img, digest)
+		insertVerifyMessage(str)
+		return false
+	}
+	err = json.Unmarshal(manifest.Data, &man)
+	if err != nil {
+		slog.Info("verifyManifest unmarshal", "err", err)
+		// manifestlist garbled
+		str := fmt.Sprintf("FATAL image: %s cannot parse manifest %s", img, digest)
+		insertVerifyMessage(str)
+		return false
 	}
 
-	sum := sha256.Sum256(ret.Raw)
-	ok := verifySum(srcReg.Image, ret.Digest, fmt.Sprintf("sha256:%x", sum))
+	ok, _ := verifyBlob(img, digest)
 
-	for _, layer := range ret.Json.Layers {
+	for _, layer := range man.Layers {
 		slog.Info("layer", "used", layer.Digest)
-		subOk, _ := verifyBlob(srcReg, layer.MediaType, layer.Digest)
+		subOk, _ := verifyBlob(img, layer.Digest)
 		ok = ok && subOk
 	}
-	subOk, _ := verifyBlob(srcReg, ret.Json.Config.MediaType, ret.Json.Config.Digest)
-	slog.Info("config", "used", ret.Json.Config.Digest)
+
+	subOk, _ := verifyBlob(img, man.Config.Digest)
+	slog.Info("config", "used", man.Config.Digest)
 	ok = ok && subOk
 
-	slog.Info("verifyManifest", "mediaType", mediaType, "digest", digest, "ok", ok)
-	slog.Info("manifest", "used", ret.Digest)
+	slog.Info("verifyManifest", "digest", digest, "ok", ok)
 	return ok
 }
 
-func verifyManifestList(srcReg goregistry.RegistryT, img string, tag string) bool {
+func verifyManifestList(img string, tag string) bool {
+	// return false on fatal error, true otherwise
+	// a fatal error causes the catalog entry to be removed
 
 	slog.Info("verifyManifestList", "img", img, "tag", tag)
-	ret, err := srcReg.GetManifestList(tag)
-	if err != nil {
-		ok := verifyManifest(srcReg, "application/vnd.docker.distribution.manifest.v2+json,application/vnd.oci.image.manifest.v1+json", tag, "")
+        digest, err := tagToDigestFromDb(img, tag)
+        if err != nil {
+                slog.Error("verifyManifestList tagToDigestFromDb", "err", err)
+		// a temporary error, like a db server with problems
+		str := fmt.Sprintf("WARNING image: %s cannot read manifest %s", img, digest)
+		insertVerifyMessage(str)
+                return true
+        }
+        manifest, err := manifestFromDb(img, digest)
+        if err != nil {
+                slog.Error("verifyManifestList manifestFromDb", "err", err)
+		// a temporary error, like a db server with problems
+		str := fmt.Sprintf("WARNING image: %s cannot read manifest %s", img, digest)
+		insertVerifyMessage(str)
+                return true
+        }
+	if manifest.MediaType == "application/vnd.docker.distribution.manifest.list.v2+json" ||
+           manifest.MediaType == "application/vnd.oci.image.index.v1+json" {
+                // manifest list
+                var manL goregistry.JsonManifestListT
+                err = json.Unmarshal(manifest.Data, &manL)
+                if err != nil {
+                        slog.Info("GCManifestList unmarshal", "err", err)
+			// manifestlist garbled
+			str := fmt.Sprintf("FATAL image: %s cannot parse manifest %s", img, digest)
+			insertVerifyMessage(str)
+                        return false
+                }
+
+		ok, _ := verifyBlob(img, digest)
+
+		for _, entry := range manL.Manifest {
+			descr := fmt.Sprintf("arch: %s os: %s", entry.Platform.Architecture, entry.Platform.Os)
+			ok = ok && verifyManifest(img, entry.Digest, descr)
+		}
+		slog.Info("verifyManifestList", "img", img, "tag", tag, "ok", ok)
+		return ok
+        } else if manifest.MediaType == "application/vnd.docker.distribution.manifest.v2+json" ||
+                  manifest.MediaType == "application/vnd.oci.image.manifest.v1+json" {
+                // single manifest
+		ok := verifyManifest(img, digest, "")
 		if ok {
-			slog.Info("verifyManifestList", "img", img, "tag", tag, "ok", ok)
+			slog.Info("verifyManifestList", "img", img, "digest", digest, "ok", ok)
 		} else {
-			slog.Error("verifyManifestList", "img", img, "tag", tag, "ok", ok)
+			slog.Error("verifyManifestList", "img", img, "digest", digest, "ok", ok)
 		}
 		return ok
-	}
+        } else if manifest.MediaType == "" {
+                slog.Error("verifyManifestList manifestFromDb no rows")
+		// manifest is missing
+		str := fmt.Sprintf("FATAL image: %s cannot find manifest %s", img, digest)
+		insertVerifyMessage(str)
+                return false
+        } else {
+                // something completely different
+                slog.Error("verifyManifestList ignoring", "MediaType", manifest.MediaType)
+                return true
+        }
 
-	sum := sha256.Sum256(ret.Raw)
-	ok := verifySum(srcReg.Image, ret.Digest, fmt.Sprintf("sha256:%x", sum))
-
-	for _, entry := range ret.Json.Manifest {
-		descr := fmt.Sprintf("arch: %s os: %s", entry.Platform.Architecture, entry.Platform.Os)
-		ok = ok && verifyManifest(srcReg, entry.MediaType, entry.Digest, descr)
-	}
-	slog.Info("verifyManifestList", "img", img, "tag", tag, "ok", ok)
-	return ok
+        // not reached
+        return true
 }
 
 func imageBlacklisted(img string) bool {
@@ -136,7 +179,6 @@ func imageBlacklisted(img string) bool {
 }
 
 func main() {
-	var reg goregistry.RegistryT
 
 	start := time.Now()
         getEnv()
@@ -150,16 +192,7 @@ func main() {
 	slog.Info(startMsg)
         insertVerifyMessage(startMsg)
 
-        reg.Scheme = Env.RegistryScheme
-        reg.TlsVerify = Env.RegistryTlsverify
-        reg.Host = Env.RegistryName
-        reg.Image = ""
-        reg.Regcred.User = ""
-        reg.Regcred.Passwd = ""
-
-
-	reg.AcquireCatalogToken()
-	list, err := reg.GetCatalog(".*", false)
+	list, err := repositoriesFromDb()
 	if err != nil {
 		slog.Error("main.catalog", "err", err)
 	}
@@ -172,11 +205,14 @@ func main() {
 			insertVerifyMessage(message)
 			continue
 		}
-		reg.Image = img
-		tagList,_ := reg.GetVersions("^.*$", false)
+		tagList, err := tagsFromDb(img)
+		if err != nil {
+			slog.Error("main.tagsFromDb", "err", err)
+			continue
+		}
 		for _, tag := range tagList {
 			slog.Info("main", "img", img, "tag", tag)
-			ok := verifyManifestList(reg, img, tag)
+			ok := verifyManifestList(img, tag)
 			slog.Error("main", "img", img, "tag", tag, "ok", ok)
 			if ! ok {
 				_, err := deleteManifestFromDb(img, tag)
@@ -190,7 +226,7 @@ func main() {
 		}
 	}
 	elapsed := time.Since(start)
-        message := fmt.Sprintf("finished verify, runtime %s", elapsed.String())
+        message := fmt.Sprintf("verify finished, runtime %s", elapsed.String())
         insertVerifyMessage(message)
 
 
