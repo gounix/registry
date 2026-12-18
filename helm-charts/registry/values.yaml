@@ -31,7 +31,6 @@ verify:
   timeZone: Europe/Amsterdam
   env:
     GIN_MODE: release
-    GOMEMLIMIT: 1GiB
     DBSERVER: registry-mariadb
     DBNAME: registry
     BLACKLIST: "^docker-cache/.*$,^quay-cache/.*$"
