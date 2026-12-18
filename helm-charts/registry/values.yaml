@@ -55,9 +55,9 @@ mariadb:
   conf:
     mysqld: |
       [mysqld]
-      #examples
-      #max_allowed_packet = 500M
-      #innodb_buffer_pool_size = 2G
+      max_allowed_packet = 1G         # default 16M  max 1G
+      group_concat_max_len = 1G       # default 1M   max 4G
+      #innodb_buffer_pool_size = 500M # default 128M max 8T
   env:
     TZ: Europe/Amsterdam
     MARIADB_DATABASE: registry
