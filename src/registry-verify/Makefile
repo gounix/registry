@@ -23,7 +23,7 @@
 #
 
 IMAGE=gounix/registry-verify
-IMAGE_VERSION=1.1.0
+IMAGE_VERSION=1.2.0
 GOVERSION=1.26
 
 
