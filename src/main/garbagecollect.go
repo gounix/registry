@@ -235,6 +235,7 @@ func main() {
 		slog.Error("main", "err", err)
 		return
 	}
+	defer db.Close()
 
 	startMsg := fmt.Sprintf("garbagecollect started version: %s go: %s", "Development-version", "Golang-version")
         slog.Info(startMsg)
