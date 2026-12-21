@@ -294,6 +294,7 @@ func garbageCollect() {
 	elapsed := time.Since(start)
 	message := fmt.Sprintf("finished garbagecollector, runtime %s", elapsed.String())
 	insertGCMessage(message)
+	slog.Info("garbageCollect finished")
 }
 
 func main() {
