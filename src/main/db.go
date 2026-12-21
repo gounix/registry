@@ -45,22 +45,27 @@ const (
 )
 
 type (
-        repositoryList []string
-        tagList        []string
+        repositoryList    []string
+        tagList           []string
         BlobT struct {
-                Digest string
+                Digest    string
                 MediaType string
-                Data []byte
+                Data      []byte
         }
         ManifestT struct {
-                Digest string
+                Digest    string
                 MediaType string
-                Data []byte
+                Data      []byte
         }
 	CheckBlobT struct {
-		Digest string
+		Digest    string
 		MediaType string
-		Size int64
+		Size      int64
+	}
+	OldImageT struct {
+		Name      string
+		Tag       string
+		Ts        string
 	}
 )
 
@@ -368,12 +373,6 @@ func storeUploadedBlob(uuid string, mediaType string, digest string) (int64, err
         return ExecStmt(stmt)
 }
 
-func cleanupUploadSessions(interval int) (int64, error) {
-	stmt := fmt.Sprintf("DELETE FROM %s WHERE ts < NOW() - INTERVAL %d HOUR AND digest NOT LIKE 'sha256:%%'", blobTable, interval)
-        slog.Info("deleteUploadSession", "stmt", stmt)
-        return ExecStmt(stmt)
-}
-
 // insert another blob part
 func updateUpload(name string, uuid string, blob []byte) (int64, error) {
 	start := time.Now()
@@ -544,6 +543,71 @@ func cleanupGCMessages(interval int) (int64, error) {
 
         return ExecStmt(stmt)
 }
+
+func listOldUploadSessions(hours int) ([]OldImageT, error) {
+        var oldImages []OldImageT
+
+	start := time.Now()
+	qid := randstr.AlphaLower(10)
+        query := fmt.Sprintf("SELECT name, digest, ts FROM %s WHERE ts < NOW() - INTERVAL %d HOUR AND digest NOT LIKE 'sha256:%%'", blobTable, hours)
+        slog.Info("listOldUploadSessions", "qid", qid, "query", query)
+        rows, err := db.Query(query)
+        if err != nil {
+                slog.Error("listOldUploadSessions mysql query", "qid", qid, "error", err)
+                return oldImages, err
+        }
+        defer rows.Close()
+
+        for rows.Next() {
+		var image OldImageT
+                err = rows.Scan(&image.Name, &image.Tag, &image.Ts)
+                if err != nil {
+                        slog.Error("listOldUploadSessions: mysql scan", "qid", qid, "error", err)
+                        return oldImages, err
+                }
+		oldImages = append(oldImages, image)
+        }
+	elapsed := time.Since(start)
+        slog.Info("listOldUploadSessions", "qid", qid, "images", len(oldImages), "elapsed", elapsed.Seconds())
+        return oldImages, nil
+}
+
+func listOldOrUnusedImages(column string, days int) ([]OldImageT, error) {
+        var oldImages []OldImageT
+
+	start := time.Now()
+	qid := randstr.AlphaLower(10)
+        query := fmt.Sprintf("SELECT name, tag, %s FROM %s WHERE %s < NOW() - INTERVAL %d DAY", column, catalogTable, column, days)
+        slog.Info("listOldOrUnusedImages", "qid", qid, "query", query)
+        rows, err := db.Query(query)
+        if err != nil {
+                slog.Error("listOldOrUnusedImages mysql query", "qid", qid, "error", err)
+                return oldImages, err
+        }
+        defer rows.Close()
+
+        for rows.Next() {
+		var image OldImageT
+                err = rows.Scan(&image.Name, &image.Tag, &image.Ts)
+                if err != nil {
+                        slog.Error("listOldOrUnusedImages: mysql scan", "qid", qid, "error", err)
+                        return oldImages, err
+                }
+		oldImages = append(oldImages, image)
+        }
+	elapsed := time.Since(start)
+        slog.Info("listOldOrUnusedImages", "qid", qid, "images", len(oldImages), "elapsed", elapsed.Seconds())
+        return oldImages, nil
+}
+
+func listOldImages(days int) ([]OldImageT, error) {
+	return listOldOrUnusedImages("lastpush", days)
+}
+
+func listUnusedImages(days int) ([]OldImageT, error) {
+	return listOldOrUnusedImages("lastpull", days)
+}
+
 // verify functions
 func insertVerifyMessage(message string) (int64, error) {
 

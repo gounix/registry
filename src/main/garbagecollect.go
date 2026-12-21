@@ -165,8 +165,85 @@ func removeUnusedBlobs(catalogList []string, blobList []string) {
 	}
 }
 
+func garbagecollectOldImages() {
+	days := Env.ImageCleanupDays
+	if days == 0 {
+		slog.Info("garbagecollectOldImages skipping")
+		return
+	}
+
+	oldImages, err := listOldImages(days)
+        if err != nil {
+                slog.Error("garbagecollectOldImages listOldImages", "err", err)
+		return
+        }
+
+        for _, img := range oldImages {
+		_, err := deleteManifestFromDb(img.Name, img.Tag)
+		if err != nil {
+			slog.Error("garbagecollectOldImages deleteManifestFromDb", "err", err)
+			break
+		}
+		slog.Info("garbagecollectOldImages", "name", img.Name, "tag", img.Tag, "lastpush", img.Ts)
+		message := fmt.Sprintf("removed %s:%s lastpush: %s reason old age", img.Name, img.Tag, img.Ts)
+		insertGCMessage(message)
+	}
+}
+
+func garbagecollectUnusedImages() {
+	days := Env.NotUsedCleanupDays
+	if days == 0 {
+		slog.Info("garbagecollectUnusedImages skipping")
+		return
+	}
+
+	oldImages, err := listUnusedImages(days)
+        if err != nil {
+                slog.Error("garbagecollectUnusedImages listUnusedImages", "err", err)
+		return
+        }
+
+        for _, img := range oldImages {
+		_, err := deleteManifestFromDb(img.Name, img.Tag)
+		if err != nil {
+			slog.Error("garbagecollectUnusedImages deleteManifestFromDb", "err", err)
+			break
+		}
+		slog.Info("garbagecollectUnusedImages", "name", img.Name, "tag", img.Tag, "lastpull", img.Ts)
+		message := fmt.Sprintf("removed %s:%s lastpull: %s reason not used", img.Name, img.Tag, img.Ts)
+		insertGCMessage(message)
+	}
+}
+
+func garbagecollectUploads() {
+	oldUploads, err := listOldUploadSessions(Env.UploadCleanupHours)
+        if err != nil {
+                slog.Error("garbagecollectUploads listOldUploadSessions", "err", err)
+		return
+        }
+
+        for _, img := range oldUploads {
+		_, err := deleteBlob(img.Name, img.Tag)
+		if err != nil {
+			slog.Error("garbagecollectUploads deleteBlob", "err", err)
+			break
+		}
+		slog.Info("garbagecollectUploads", "name", img.Name, "tag", img.Tag, "ts", img.Ts)
+		message := fmt.Sprintf("removed %s:%s timestamp: %s reason expired upload", img.Name, img.Tag, img.Ts)
+		insertGCMessage(message)
+	}
+}
+
 func garbageCollect() {
 	start := time.Now()
+
+	// cleanup old images
+	garbagecollectOldImages()
+
+	// cleanup unused images
+	garbagecollectUnusedImages()
+
+	// cleanup unused digests for each image
 	catalogList, err := repositoriesFromDb()
         if err != nil {
                 slog.Error("garbageCollect repositoriesFromDb", "err", err)
@@ -174,7 +251,6 @@ func garbageCollect() {
         }
         slog.Info("garbageCollect", "names", catalogList)
 
-	// cleanup unused digests for each image
         for _, img := range catalogList {
 		usedList := GCImage(img)
 		storedList , err := listBlobs(img)
@@ -186,14 +262,7 @@ func garbageCollect() {
         }
 
 	// cleanup upload table
-	cnt, err := cleanupUploadSessions(Env.UploadCleanupHours)
-	if err != nil {
-		slog.Error("garbageCollect cleanupUploadSessions", "err", err)
-	} else {
-		slog.Info("garbageCollect", "removed upload sessions", cnt)
-		message := fmt.Sprintf("removed %d upload sessions", cnt)
-		insertGCMessage(message)
-	}
+	garbagecollectUploads()
 
 	// cleanup digests of images that are no longer present
 	usedList, err := listImgOfBlobs()
@@ -204,7 +273,7 @@ func garbageCollect() {
 	}
 
 	// cleanup verify table
-	cnt, err = cleanupVerifyMessages(Env.VerifyMsgCleanupDays)
+	cnt, err := cleanupVerifyMessages(Env.VerifyMsgCleanupDays)
 	if err != nil {
 		slog.Error("garbageCollect cleanupVerifyMessages", "err", err)
 	} else {
