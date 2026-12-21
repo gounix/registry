@@ -20,6 +20,9 @@ garbagecollect:
     UPLOAD_CLEANUP_HOURS: 1
     VERIFY_MSG_CLEANUP_DAYS: 5
     GC_MSG_CLEANUP_DAYS: 5
+    IMAGE_CLEANUP_DAYS: 0
+    NOT_USED_CLEANUP_DAYS: 0
+
 
 verify:
   enabled: false
