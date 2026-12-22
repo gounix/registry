@@ -234,6 +234,43 @@ func garbagecollectUploads() {
 	}
 }
 
+func garbagecollectUnusedDigests() {
+
+	catalogList, err := repositoriesFromDb()
+        if err != nil {
+                slog.Error("garbagecollectUnusedDigests repositoriesFromDb", "err", err)
+		return
+        }
+        slog.Info("garbagecollectUnusedDigests", "nrnames", len(catalogList))
+
+        for _, img := range catalogList {
+		usedList := GCImage(img)
+		storedList , err := listBlobs(img)
+		if err != nil {
+			slog.Error("garbagecollectUnusedDigests listBlobs", "err", err)
+			continue
+		}
+		removeUnused(img, usedList, storedList)
+        }
+}
+
+func garbagecollectDanglingDigests() {
+
+	catalogList, err := repositoriesFromDb()
+        if err != nil {
+                slog.Error("garbagecollectDanglingDigests repositoriesFromDb", "err", err)
+		return
+        }
+
+        slog.Info("garbagecollectUnusedDigests", "nrnames", len(catalogList))
+	usedList, err := listImgOfBlobs()
+	if err != nil {
+		slog.Error("garbagecollectDanglingDigests listImgOfBlobs", "err", err)
+	} else {
+		removeUnusedBlobs(catalogList, usedList)
+	}
+}
+
 func garbageCollect() {
 	start := time.Now()
 
@@ -244,33 +281,13 @@ func garbageCollect() {
 	garbagecollectUnusedImages()
 
 	// cleanup unused digests for each image
-	catalogList, err := repositoriesFromDb()
-        if err != nil {
-                slog.Error("garbageCollect repositoriesFromDb", "err", err)
-		return
-        }
-        slog.Info("garbageCollect", "names", catalogList)
-
-        for _, img := range catalogList {
-		usedList := GCImage(img)
-		storedList , err := listBlobs(img)
-		if err != nil {
-			slog.Error("garbageCollect listBlobs", "err", err)
-			continue
-		}
-		removeUnused(img, usedList, storedList)
-        }
+	garbagecollectUnusedDigests()
 
 	// cleanup upload table
 	garbagecollectUploads()
 
 	// cleanup digests of images that are no longer present
-	usedList, err := listImgOfBlobs()
-	if err != nil {
-		slog.Error("garbageCollect listImgOfBlobs", "err", err)
-	} else {
-		removeUnusedBlobs(catalogList, usedList)
-	}
+	garbagecollectDanglingDigests()
 
 	// cleanup verify table
 	cnt, err := cleanupVerifyMessages(Env.VerifyMsgCleanupDays)
