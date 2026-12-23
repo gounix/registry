@@ -10,7 +10,7 @@ garbagecollect:
   image:
     repository: gounix/registry-garbagecollect
     pullPolicy: Always
-    tag: "1.3.2"
+    tag: "1.3.3"
   schedule: "0 8 * * *"
   timeZone: Europe/Amsterdam
   env:
@@ -29,7 +29,7 @@ verify:
   image:
     repository: gounix/registry-verify
     pullPolicy: Always
-    tag: "1.3.2"
+    tag: "1.3.3"
   schedule: "0 6 * * *"
   timeZone: Europe/Amsterdam
   env:
@@ -93,7 +93,7 @@ cache:
       image:
         repository: gounix/registry-cache
         pullPolicy: Always
-        tag: "1.3.2"
+        tag: "1.3.3"
       env:
         GIN_MODE: release
         TZ: Europe/Amsterdam
@@ -148,7 +148,7 @@ cache:
       image:
         repository: gounix/registry-cache
         pullPolicy: Always
-        tag: "1.3.2"
+        tag: "1.3.3"
       env:
         GIN_MODE: release
         CACHE_PORT: 8091
@@ -206,7 +206,7 @@ registry:
     # This sets the pull policy for images.
     pullPolicy: Always
     # Overrides the image tag whose default is the chart appVersion.
-    tag: "1.3.2"
+    tag: "1.3.3"
   env:
     GIN_MODE: release
     TZ: Europe/Amsterdam
