@@ -426,13 +426,33 @@ func checkBlob(name string, digest string) (CheckBlobT, error) {
         return attr, nil
 }
 
+func blobPresent(name string, digest string) (bool, error) {
+        var count int64
+
+	start := time.Now()
+	qid := randstr.AlphaLower(10)
+        query := fmt.Sprintf("SELECT COUNT(digest) FROM %s WHERE name = '%s' AND digest = '%s'", blobTable, name, digest)
+        slog.Info("blobPresent", "qid", qid, "query", query)
+	rows := db.QueryRow(query)
+
+        err := rows.Scan(&count)
+        if err != nil {
+		slog.Error("blobPresent: mysql scan", "qid", qid, "error", err)
+		return false, err
+        }
+
+	elapsed := time.Since(start)
+        slog.Info("blobPresent", "qid", qid, "count", count, "elapsed", elapsed.Seconds())
+        return (count != int64(0)), nil
+}
+
 // only used to store manifests
 func insertBlob(name string, digest string, mediaType string, blob []byte) (int64, error) {
 
 	start := time.Now()
 	qid := randstr.AlphaLower(10)
         slog.Info("insertBlob", "qid", qid, "digest", digest, "mediaType", mediaType, "size", len(blob))
-        stmt := fmt.Sprintf("INSERT INTO %s (name, digest, mediatype, data) VALUES ('%s', '%s', '%s', ?) ON DUPLICATE KEY UPDATE name = '%s', digest = '%s', mediatype = '%s', data = ?", blobTable, name, digest, mediaType, name, digest, mediaType)
+	stmt := fmt.Sprintf("INSERT INTO %s (name, digest, mediatype, data) VALUES ('%s', '%s', '%s', ?)", blobTable, name, digest, mediaType)
         slog.Info("insertBlob", "qid", qid, "stmt", stmt)
         insert, err := db.Prepare(stmt)
         if err != nil {
@@ -441,7 +461,7 @@ func insertBlob(name string, digest string, mediaType string, blob []byte) (int6
         }
         defer insert.Close()
 
-	result, err := insert.Exec(blob, blob)
+	result, err := insert.Exec(blob)
         if err != nil {
                 slog.Error("insertBlob Exec", "qid", qid, "err", err)
                 return 0, err

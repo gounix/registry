@@ -116,12 +116,22 @@ func putManifests(c *gin.Context, name string, reference string) {
         sum := sha256.Sum256(raw)
         digest := fmt.Sprintf("sha256:%x", sum)
 
-        // always insert blob
-        _, err = insertBlob(name, digest, mediaType, raw)
+        // insert manifest blob if not present
+	present, err := blobPresent(name, digest)
         if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{ "error": err, })
-		slog.Error("putManifests insertBlob", "err", err, "status", http.StatusInternalServerError)
+                slog.Error("putManifests checkBlob", "err", err, "status", http.StatusInternalServerError)
+                c.JSON(http.StatusInternalServerError, gin.H{ "error": err, })
                 return
+        }
+
+        if ! present {
+		slog.Info("putManifests manifest not in blob_store, inserting")
+		_, err = insertBlob(name, digest, mediaType, raw)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{ "error": err, })
+			slog.Error("putManifests insertBlob", "err", err, "status", http.StatusInternalServerError)
+			return
+		}
         }
 
         // if reference = version number instead of hash, update catalog

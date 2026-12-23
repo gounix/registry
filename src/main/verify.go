@@ -76,15 +76,17 @@ func verifyManifest(img string, digest string, descr string) bool {
 	}
 
 	ok, _ := verifyBlob(img, digest)
+	slog.Info("verifyManifest verify digest", "digest", digest, "ok", ok)
 
 	for _, layer := range man.Layers {
 		slog.Info("layer", "used", layer.Digest)
 		subOk, _ := verifyBlob(img, layer.Digest)
+		slog.Info("verifyManifest verify layer", "digest", layer.Digest, "ok", subOk)
 		ok = ok && subOk
 	}
 
 	subOk, _ := verifyBlob(img, man.Config.Digest)
-	slog.Info("config", "used", man.Config.Digest)
+	slog.Info("verifyManifest verify config", "digest", man.Config.Digest, "ok", subOk)
 	ok = ok && subOk
 
 	slog.Info("verifyManifest", "digest", digest, "ok", ok)
@@ -214,7 +216,7 @@ func main() {
 		for _, tag := range tagList {
 			slog.Info("main", "img", img, "tag", tag)
 			ok := verifyManifestList(img, tag)
-			slog.Error("main", "img", img, "tag", tag, "ok", ok)
+			slog.Info("main", "img", img, "tag", tag, "ok", ok)
 			if ! ok {
 				_, err := deleteManifestFromDb(img, tag)
 				if err != nil {
