@@ -116,6 +116,14 @@ func putManifests(c *gin.Context, name string, reference string) {
         sum := sha256.Sum256(raw)
         digest := fmt.Sprintf("sha256:%x", sum)
 
+	// if this image has a tag(and should be stored in the catalog) check if it is immutable
+	if ! strings.HasPrefix(reference, "sha256:") && isImmutable(name, reference) {
+		slog.Error("putManifests isImmutable", "status", http.StatusForbidden)
+		msg := fmt.Sprintf("Access denied: image %s is immutable", name)
+		c.JSON(http.StatusForbidden, gin.H{ "error": msg, })
+		return
+	}
+
         // insert manifest blob if not present
 	present, err := blobPresent(name, digest)
         if err != nil {

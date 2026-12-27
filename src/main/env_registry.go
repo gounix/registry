@@ -38,6 +38,7 @@ type (
 		Dbname                   string   `env:"DBNAME,required"`
 		Dbtype                   string   `env:"DBTYPE" default:"mysql"`
 		AccessControlAllowOrigin string   `env:"ACCESS_CONTROL_ALLOW_ORIGIN,required"`
+		ImmutableImagesRegex     string   `env:"IMMUTABLE_IMAGES_REGEX,required"`
 	}
 )
 
@@ -51,5 +52,5 @@ func getEnv() {
         }
 
         slog.Info("getEnv", "DBTYPE", Env.Dbtype, "DBSERVER", Env.Dbserver, "DBUSER", Env.Dbuser, "DBPASSWD", "<masked>", "DBNAME", Env.Dbname)
-	slog.Info("getEnv", "ACCESS_CONTROL_ALLOW_ORIGIN", Env.AccessControlAllowOrigin)
+	slog.Info("getEnv", "ACCESS_CONTROL_ALLOW_ORIGIN", Env.AccessControlAllowOrigin, "IMMUTABLE_IMAGES_REGEX", Env.ImmutableImagesRegex)
 }

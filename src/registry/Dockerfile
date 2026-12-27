@@ -36,7 +36,7 @@ RUN go mod tidy -C main
 RUN sed -i s/Development-version/${IMAGE_VERSION}/ /main/main.go
 RUN sed -i s/Golang-version/${GOVERSION}/ /main/main.go
 
-RUN go build -C main -o registry main.go blob.go catalog.go db.go env_registry.go manifest.go router.go types.go
+RUN go build -C main -o registry main.go blob.go catalog.go db.go env_registry.go manifest.go router.go types.go immutable.go
 
 FROM docker.io/library/golang:${GOVERSION}-alpine
 ARG GOVERSION

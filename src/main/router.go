@@ -61,7 +61,7 @@ func myGetRouter(c *gin.Context) {
         keyword := list[n-2]
         argument := list[n-1]
         project := strings.Join(list[1:n-2],"/")
-        slog.Info("myRouter", "project", project, "keyword", keyword, "argument", argument)
+        slog.Info("myGetRouter", "project", project, "keyword", keyword, "argument", argument)
         switch keyword {
         case "manifests":
                 getManifests(c, project, argument)
@@ -85,7 +85,7 @@ func myHeadRouter(c *gin.Context) {
         keyword := list[n-2]
         digest := list[n-1]
         name := strings.Join(list[1:n-2],"/")
-        slog.Info("myRouter", "name", name, "keyword", keyword, "digest", digest)
+        slog.Info("myHeadRouter", "name", name, "keyword", keyword, "digest", digest)
         switch keyword {
         case "manifests":
                 headManifests(c, name, digest)
