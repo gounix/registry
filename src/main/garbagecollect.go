@@ -29,7 +29,9 @@ import (
 	"fmt"
         "github.com/gounix/goregistry/v2"
         "log/slog"
+	"regexp"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -271,8 +273,57 @@ func garbagecollectDanglingDigests() {
 	}
 }
 
+func isCacheEntry(image string) bool {
+	list := strings.Split(Env.CacheDirs,",")
+	
+	for _, pattern := range list {
+		matched, err := regexp.Match(pattern, []byte(image))
+		if err != nil {
+			slog.Info("isCacheEntry", "image", image, "err", err)
+			continue
+		}
+		if matched {
+			slog.Info("isCacheEntry", "image", image, "pattern", pattern, "return", true)
+			return true
+		}
+	}
+	slog.Info("isCacheEntry", "image", image, "return", false)
+	return false
+}
+
+func garbagecollectCache() {
+	days := Env.CacheTtlDays
+	if days == 0 {
+		slog.Info("garbagecollectCache skipping")
+		return
+	}
+
+	oldImages, err := listOldImages(days)
+        if err != nil {
+                slog.Error("garbagecollectCache listOldImages", "err", err)
+		return
+        }
+
+        for _, img := range oldImages {
+
+		if isCacheEntry(img.Name) {
+			_, err := deleteManifestFromDb(img.Name, img.Tag)
+			if err != nil {
+				slog.Error("garbagecollectCache deleteManifestFromDb", "err", err)
+				break
+			}
+			slog.Info("garbagecollectCache", "name", img.Name, "tag", img.Tag, "lastpush", img.Ts)
+			message := fmt.Sprintf("removed %s:%s lastpush: %s reason expired cache", img.Name, img.Tag, img.Ts)
+			insertGCMessage(message)
+		}
+	}
+}
+
 func garbageCollect() {
 	start := time.Now()
+
+	// cleanup expired cache entries
+	garbagecollectCache()
 
 	// cleanup old images
 	garbagecollectOldImages()

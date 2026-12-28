@@ -42,6 +42,8 @@ type (
 		GcMsgCleanupDays     int      `env:"GC_MSG_CLEANUP_DAYS,required"`
 		ImageCleanupDays     int      `env:"IMAGE_CLEANUP_DAYS,required"`
 		NotUsedCleanupDays   int      `env:"NOT_USED_CLEANUP_DAYS,required"`
+		CacheTtlDays         int      `env:"CACHE_TTL_DAYS,required"`
+		CacheDirs            string   `env:"CACHE_DIRS,required"`
 	}
 )
 
@@ -57,4 +59,5 @@ func getEnv() {
         slog.Info("getEnv", "DBTYPE", Env.Dbtype, "DBSERVER", Env.Dbserver, "DBUSER", Env.Dbuser, "DBPASSWD", "<masked>", "DBNAME", Env.Dbname)
 	slog.Info("getEnv", "UPLOAD_CLEANUP_HOURS", Env.UploadCleanupHours, "VERIFY_MSG_CLEANUP_DAYS", Env.VerifyMsgCleanupDays, "GC_MSG_CLEANUP_DAYS", Env.GcMsgCleanupDays)
 	slog.Info("getEnv", "IMAGE_CLEANUP_DAYS", Env.ImageCleanupDays, "NOT_USED_CLEANUP_DAYS", Env.NotUsedCleanupDays)
+	slog.Info("getEnv", "CACHE_TTL_DAYS", Env.CacheTtlDays, "CACHE_DIRS", Env.CacheDirs)
 }

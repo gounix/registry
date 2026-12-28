@@ -22,7 +22,8 @@ garbagecollect:
     GC_MSG_CLEANUP_DAYS: 5
     IMAGE_CLEANUP_DAYS: 0
     NOT_USED_CLEANUP_DAYS: 0
-
+    CACHE_TTL_DAYS: 0
+    CACHE_DIRS: "^docker-cache/.*$,^quay-cache/.*$"
 
 verify:
   enabled: false

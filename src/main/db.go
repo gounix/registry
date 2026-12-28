@@ -500,7 +500,7 @@ func listBlobs(name string) ([]string, error) {
 		digestList = append(digestList, str)
         }
 	elapsed := time.Since(start)
-        slog.Info("listBlobs", "qid", qid, "digestList", digestList, "elapsed", elapsed.Seconds())
+        slog.Info("listBlobs", "qid", qid, "digestList entries", len(digestList), "elapsed", elapsed.Seconds())
         return digestList, nil
 }
 
