@@ -352,6 +352,18 @@ func updateLastPull(name string, reference string) (int64, error) {
         return ExecStmt(stmt)
 }
 
+func updateLastPush(name string, reference string) (int64, error) {
+	var stmt string
+
+        if strings.HasPrefix(reference, "sha256:") {
+		stmt = fmt.Sprintf("UPDATE %s SET lastpush = NOW(), pushcount = pushcount + 1 where name = '%s' AND digest = '%s'", catalogTable, name, reference)
+	} else {
+		stmt = fmt.Sprintf("UPDATE %s SET lastpush = NOW(), pushcount = pushcount + 1 where name = '%s' AND tag = '%s'", catalogTable, name, reference)
+	}
+        slog.Info("updateLastPush", "stmt", stmt)
+        return ExecStmt(stmt)
+}
+
 func insertManifest(name string, tag string, digest string) (int64, error) {
 
         stmt := fmt.Sprintf("INSERT INTO %s (name, tag, digest) VALUES ('%s', '%s', '%s') ON DUPLICATE KEY UPDATE digest = '%s', lastpush = NOW()", catalogTable, name, tag, digest, digest)

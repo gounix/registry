@@ -151,6 +151,13 @@ func putManifests(c *gin.Context, name string, reference string) {
 			slog.Error("putManifests c.GetRawData", "err", err, "status", http.StatusInternalServerError)
 			return
 		}
+
+		_, err = updateLastPush(name, reference)
+		if err != nil {
+			slog.Error("putManifests", "err", err, "status", http.StatusInternalServerError)
+			c.JSON(http.StatusInternalServerError, gin.H{ "error": err, })
+			return
+		}
         }
 
 	slog.Info("putManifests", "status", http.StatusCreated)
