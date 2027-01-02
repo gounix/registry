@@ -37,7 +37,7 @@ type (
 		Dbpasswd             string   `env:"DBPASSWD,required"`
 		Dbname               string   `env:"DBNAME,required"`
 		Dbtype               string   `env:"DBTYPE" default:"mysql"`
-		BlackList            string   `env:"BLACKLIST,required"`
+		BlackList            string   `env:"CACHE_DIRS,required"`
 	}
 )
 
@@ -51,5 +51,5 @@ func getEnv() {
         }
 
         slog.Info("getEnv", "DBTYPE", Env.Dbtype, "DBSERVER", Env.Dbserver, "DBUSER", Env.Dbuser, "DBPASSWD", "<masked>", "DBNAME", Env.Dbname)
-	slog.Info("getEnv", "BLACKLIST", Env.BlackList)
+	slog.Info("getEnv", "CACHE_DIRS", Env.BlackList)
 }
