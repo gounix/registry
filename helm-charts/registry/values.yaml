@@ -17,7 +17,7 @@ common:
     CACHE_DIRS: "^docker-cache/.*$,^quay-cache/.*$"
 
 exporter:
-  enabled: true
+  enabled: false
   name: registry-exporter
   image:
     repository: gounix/registry-exporter
@@ -62,7 +62,7 @@ exporter:
   volumes: []
   volumeMounts: []
   serviceMonitor:
-    enabled: true
+    enabled: false
     # the prometheus namespace where the serviceMonitor should be created
     namespace: prometheus
     # additional labels to add to the serviceMonitor to make prometheus recognize them
