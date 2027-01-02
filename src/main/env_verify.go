@@ -32,10 +32,10 @@ import (
 
 type (
 	EnvT struct {
-		Dbserver             string   `env:"DBSERVER,required"`
-		Dbuser               string   `env:"DBUSER,required"`
-		Dbpasswd             string   `env:"DBPASSWD,required"`
-		Dbname               string   `env:"DBNAME,required"`
+		Dbserver             string   `env:"MARIADB_SERVER,required"`
+		Dbuser               string   `env:"MARIADB_USER,required"`
+		Dbpasswd             string   `env:"MARIADB_PASSWORD,required"`
+		Dbname               string   `env:"MARIADB_DATABASE,required"`
 		Dbtype               string   `env:"DBTYPE" default:"mysql"`
 		BlackList            string   `env:"CACHE_DIRS,required"`
 	}
@@ -50,6 +50,6 @@ func getEnv() {
                 os.Exit(1)
         }
 
-        slog.Info("getEnv", "DBTYPE", Env.Dbtype, "DBSERVER", Env.Dbserver, "DBUSER", Env.Dbuser, "DBPASSWD", "<masked>", "DBNAME", Env.Dbname)
+        slog.Info("getEnv", "DBTYPE", Env.Dbtype, "MARIADB_SERVER", Env.Dbserver, "MARIADB_USER", Env.Dbuser, "MARIADB_PASSWORD", "<masked>", "MARIADB_DATABASE", Env.Dbname)
 	slog.Info("getEnv", "CACHE_DIRS", Env.BlackList)
 }

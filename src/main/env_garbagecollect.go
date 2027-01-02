@@ -32,10 +32,10 @@ import (
 
 type (
 	EnvT struct {
-		Dbserver             string   `env:"DBSERVER,required"`
-		Dbuser               string   `env:"DBUSER,required"`
-		Dbpasswd             string   `env:"DBPASSWD,required"`
-		Dbname               string   `env:"DBNAME,required"`
+		Dbserver             string   `env:"MARIADB_SERVER,required"`
+		Dbuser               string   `env:"MARIADB_USER,required"`
+		Dbpasswd             string   `env:"MARIADB_PASSWORD,required"`
+		Dbname               string   `env:"MARIADB_DATABASE,required"`
 		Dbtype               string   `env:"DBTYPE" default:"mysql"`
 		UploadCleanupHours   int      `env:"UPLOAD_CLEANUP_HOURS,required"`
 		VerifyMsgCleanupDays int      `env:"VERIFY_MSG_CLEANUP_DAYS,required"`
@@ -56,7 +56,7 @@ func getEnv() {
                 os.Exit(1)
         }
 
-        slog.Info("getEnv", "DBTYPE", Env.Dbtype, "DBSERVER", Env.Dbserver, "DBUSER", Env.Dbuser, "DBPASSWD", "<masked>", "DBNAME", Env.Dbname)
+        slog.Info("getEnv", "DBTYPE", Env.Dbtype, "MARIADB_SERVER", Env.Dbserver, "MARIADB_USER", Env.Dbuser, "MARIADB_PASSWORD", "<masked>", "MARIADB_DATABASE", Env.Dbname)
 	slog.Info("getEnv", "UPLOAD_CLEANUP_HOURS", Env.UploadCleanupHours, "VERIFY_MSG_CLEANUP_DAYS", Env.VerifyMsgCleanupDays, "GC_MSG_CLEANUP_DAYS", Env.GcMsgCleanupDays)
 	slog.Info("getEnv", "IMAGE_CLEANUP_DAYS", Env.ImageCleanupDays, "NOT_USED_CLEANUP_DAYS", Env.NotUsedCleanupDays)
 	slog.Info("getEnv", "CACHE_TTL_DAYS", Env.CacheTtlDays, "CACHE_DIRS", Env.CacheDirs)
