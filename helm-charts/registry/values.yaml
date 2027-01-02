@@ -76,7 +76,7 @@ garbagecollect:
   image:
     repository: gounix/registry-garbagecollect
     pullPolicy: Always
-    tag: "1.4.0"
+    tag: "1.5.0-beta"
   schedule: "0 8 * * *"
   timeZone: Europe/Amsterdam
   env:
@@ -91,7 +91,7 @@ verify:
   image:
     repository: gounix/registry-verify
     pullPolicy: Always
-    tag: "1.4.0"
+    tag: "1.5.0-beta"
   schedule: "0 6 * * *"
   timeZone: Europe/Amsterdam
   env: {}
@@ -150,7 +150,7 @@ cache:
       image:
         repository: gounix/registry-cache
         pullPolicy: Always
-        tag: "1.4.0"
+        tag: "1.5.0-beta"
       env:
         CACHE_PORT: 8090
         CACHE_DIR: docker-cache
@@ -203,7 +203,7 @@ cache:
       image:
         repository: gounix/registry-cache
         pullPolicy: Always
-        tag: "1.4.0"
+        tag: "1.5.0-beta"
       env:
         CACHE_PORT: 8091
         CACHE_DIR: quay-cache
@@ -261,7 +261,7 @@ registry:
     # This sets the pull policy for images.
     pullPolicy: Always
     # Overrides the image tag whose default is the chart appVersion.
-    tag: "1.4.0"
+    tag: "1.5.0-beta"
   env:
     # Needed for docker-registry-ui, otherwise leave blank
     ACCESS_CONTROL_ALLOW_ORIGIN: "https://docker-registry-ui.example.com"
