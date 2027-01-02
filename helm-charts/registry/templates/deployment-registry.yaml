@@ -2,7 +2,7 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "registry.fullname" . }}
+  name: {{ .Values.registry.name }}
   labels:
     {{- include "registry.labels" . | nindent 4 }}
 spec:
@@ -34,7 +34,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       containers:
-        - name: {{ .Chart.Name }}
+        - name: {{ .Values.registry.name }}
           {{- with .Values.securityContext }}
           securityContext:
             {{- toYaml . | nindent 12 }}
@@ -42,25 +42,29 @@ spec:
           image: "{{ .Values.registry.image.repository }}:{{ .Values.registry.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.registry.image.pullPolicy }}
           env:
-            {{- range $key, $value := .Values.registry.env }}
-            - name: {{ $key }}
-              value: {{ $value | quote }}
+            {{- range $key, $value := .Values.common.env }}
+              - name: {{ $key }}
+                value: {{ $value | quote }}
             {{- end }}
-            - name: DBUSER
-              valueFrom:
-                secretKeyRef:
-                  name: "mariadb-credentials"
-                  key: "user"
-            - name: DBPASSWD
-              valueFrom:
-                secretKeyRef:
-                  name: "mariadb-credentials"
-                  key: "password"
-            - name: GOMEMLIMIT
-              valueFrom:
-                resourceFieldRef:
-                  containerName: {{ $.Chart.Name }}
-                  resource: limits.memory
+            {{- range $key, $value := .Values.registry.env }}
+              - name: {{ $key }}
+                value: {{ $value | quote }}
+            {{- end }}
+              - name: MARIADB_USER
+                valueFrom:
+                  secretKeyRef:
+                    name: "mariadb-credentials"
+                    key: "user"
+              - name: MARIADB_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    name: "mariadb-credentials"
+                    key: "password"
+              - name: GOMEMLIMIT
+                valueFrom:
+                  resourceFieldRef:
+                    containerName: {{ .Values.registry.name }}
+                    resource: limits.memory
           ports:
             - name: httpalt
               containerPort: {{ .Values.registry.service.port }}

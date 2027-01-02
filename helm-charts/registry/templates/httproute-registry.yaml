@@ -1,5 +1,5 @@
 {{- if .Values.registry.httpRoute.enabled -}}
-{{- $fullName := include "registry.fullname" . -}}
+{{- $fullName := .Values.registry.name -}}
 {{- $svcPort := .Values.registry.service.port -}}
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute

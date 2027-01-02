@@ -4,7 +4,7 @@
 {{- range .Values.cache.caches }}
 {{- if .httpRoute.enabled -}}
 {{- $svcPort := .service.port -}}
-{{- $svcName := .service.name -}}
+{{- $svcName := .name -}}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute

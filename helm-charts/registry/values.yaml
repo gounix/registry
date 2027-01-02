@@ -5,8 +5,74 @@
 # This will set the replicaset count more information can be found here: https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/
 replicaCount: 1
 
+common:
+  env:
+    TZ: Europe/Amsterdam
+    REGISTRY: registry
+    MARIADB_SERVER: registry-mariadb
+    MARIADB_DATABASE: registry
+    GIN_MODE: release
+    IMAGE_CLEANUP_DAYS: 0
+    NOT_USED_CLEANUP_DAYS: 0
+    CACHE_DIRS: "^docker-cache/.*$,^quay-cache/.*$"
+
+exporter:
+  enabled: true
+  name: registry-exporter
+  image:
+    repository: gounix/registry-exporter
+    pullPolicy: Always
+    tag: "2.0.1"
+  env:
+    REFRESH_SECONDS: 60
+    PORT_NUMBER: 8081
+    SCHEME: http
+    FLAVOUR: gounix
+  service:
+    name: metrics
+    type: ClusterIP
+    port: 8081
+  livenessProbe:
+    httpGet:
+      path: /health
+      port: metrics
+  readinessProbe:
+    httpGet:
+      path: /health
+      port: metrics
+  podSecurityContext:
+    runAsUser: 60000
+    runAsGroup: 60000
+  securityContext:
+    allowPrivilegeEscalation: false
+    seccompProfile:
+      type: RuntimeDefault
+    runAsNonRoot: true
+    capabilities:
+      drop:
+      - ALL
+    readOnlyRootFilesystem: true
+  resources:
+     limits:
+       cpu: 100m
+       memory: 100Mi
+     requests:
+       cpu: 100m
+       memory: 100Mi
+  volumes: []
+  volumeMounts: []
+  serviceMonitor:
+    enabled: true
+    # the prometheus namespace where the serviceMonitor should be created
+    namespace: prometheus
+    # additional labels to add to the serviceMonitor to make prometheus recognize them
+    # Thus must match the serviceMonitorSelector in the prometheus resource
+    labels:
+      release: prometheus
+
 garbagecollect:
   enabled: false
+  name: registry-garbagecollect
   image:
     repository: gounix/registry-garbagecollect
     pullPolicy: Always
@@ -14,33 +80,25 @@ garbagecollect:
   schedule: "0 8 * * *"
   timeZone: Europe/Amsterdam
   env:
-    GIN_MODE: release
-    DBSERVER: registry-mariadb
-    DBNAME: registry
     UPLOAD_CLEANUP_HOURS: 1
     VERIFY_MSG_CLEANUP_DAYS: 5
     GC_MSG_CLEANUP_DAYS: 5
-    IMAGE_CLEANUP_DAYS: 0
-    NOT_USED_CLEANUP_DAYS: 0
     CACHE_TTL_DAYS: 0
-    CACHE_DIRS: "^docker-cache/.*$,^quay-cache/.*$"
 
 verify:
   enabled: false
+  name: registry-verify
   image:
     repository: gounix/registry-verify
     pullPolicy: Always
     tag: "1.4.0"
   schedule: "0 6 * * *"
   timeZone: Europe/Amsterdam
-  env:
-    GIN_MODE: release
-    DBSERVER: registry-mariadb
-    DBNAME: registry
-    BLACKLIST: "^docker-cache/.*$,^quay-cache/.*$"
+  env: {}
 
 mariadb:
   enabled: true
+  name: registry-mariadb
   persistence:
     enabled: true
     size: 50Gi
@@ -67,9 +125,7 @@ mariadb:
       innodb_log_file_size = 1G       # default 96M  max 512G
       innodb_max_dirty_pages_pct = 75.0
       innodb_adaptive_flushing_lwm = 20.0
-  env:
-    TZ: Europe/Amsterdam
-    MARIADB_DATABASE: registry
+  env: {}
   service:
     name: mariadb
     type: ClusterIP
@@ -90,14 +146,12 @@ mariadb:
 cache:
   enabled: false
   caches:
-    - name: docker-cache
+    - name: registry-docker-cache
       image:
         repository: gounix/registry-cache
         pullPolicy: Always
         tag: "1.4.0"
       env:
-        GIN_MODE: release
-        TZ: Europe/Amsterdam
         CACHE_PORT: 8090
         CACHE_DIR: docker-cache
         CACHE_PARENT: registry
@@ -145,13 +199,12 @@ cache:
          requests:
            cpu: 100m
            memory: 100Mi
-    - name: quay-cache
+    - name: registry-quay-cache
       image:
         repository: gounix/registry-cache
         pullPolicy: Always
         tag: "1.4.0"
       env:
-        GIN_MODE: release
         CACHE_PORT: 8091
         CACHE_DIR: quay-cache
         CACHE_PARENT: registry
@@ -202,6 +255,7 @@ cache:
 
 registry:
   enabled: true
+  name: registry
   image:
     repository: gounix/registry
     # This sets the pull policy for images.
@@ -209,10 +263,6 @@ registry:
     # Overrides the image tag whose default is the chart appVersion.
     tag: "1.4.0"
   env:
-    GIN_MODE: release
-    TZ: Europe/Amsterdam
-    DBSERVER: registry-mariadb
-    DBNAME: registry
     # Needed for docker-registry-ui, otherwise leave blank
     ACCESS_CONTROL_ALLOW_ORIGIN: "https://docker-registry-ui.example.com"
     IMMUTABLE_IMAGES_REGEX: ""

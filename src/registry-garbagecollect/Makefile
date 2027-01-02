@@ -23,7 +23,7 @@
 #
 
 IMAGE=gounix/registry-garbagecollect
-IMAGE_VERSION=1.4.0
+IMAGE_VERSION=1.5.0-beta
 GOVERSION=1.26
 
 

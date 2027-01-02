@@ -1,0 +1,17 @@
+{{- if .Values.exporter.enabled -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.exporter.name }}
+  labels:
+    {{- include "registry.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.exporter.service.type }}
+  ports:
+    - port: {{ .Values.exporter.service.port }}
+      targetPort: {{ .Values.exporter.service.name }}
+      protocol: TCP
+      name: {{ .Values.exporter.service.name }}
+  selector:
+    {{- include "registry.selectorLabels" . | nindent 4 }}
+{{- end }}

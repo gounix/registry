@@ -2,7 +2,7 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "registry.fullname" . }}-mariadb
+  name: {{ .Values.mariadb.name }}
   labels:
     {{- include "registry.labels" . | nindent 4 }}
 spec:
@@ -32,7 +32,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       containers:
-        - name: {{ .Chart.Name }}-mariadb
+        - name: {{ .Values.mariadb.name }}
           {{- with .Values.securityContext }}
           securityContext:
             {{- toYaml . | nindent 12 }}
@@ -40,25 +40,29 @@ spec:
           image: "{{ .Values.mariadb.image.repository }}:{{ .Values.mariadb.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.mariadb.image.pullPolicy }}
           env:
-            - name: MARIADB_USER
-              valueFrom:
-                secretKeyRef:
-                  name: "mariadb-credentials"
-                  key: "user"
-            - name: MARIADB_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: "mariadb-credentials"
-                  key: "password"
-            - name: MARIADB_ROOT_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: "mariadb-credentials"
-                  key: "root_password"
-            {{- range $key, $value := .Values.mariadb.env }}
-            - name: {{ $key }}
-              value: {{ $value | quote }}
+            {{- range $key, $value := .Values.common.env }}
+              - name: {{ $key }}
+                value: {{ $value | quote }}
             {{- end }}
+            {{- range $key, $value := .Values.mariadb.env }}
+              - name: {{ $key }}
+                value: {{ $value | quote }}
+            {{- end }}
+              - name: MARIADB_USER
+                valueFrom:
+                  secretKeyRef:
+                    name: "mariadb-credentials"
+                    key: "user"
+              - name: MARIADB_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    name: "mariadb-credentials"
+                    key: "password"
+              - name: MARIADB_ROOT_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    name: "mariadb-credentials"
+                    key: "root_password"
           ports:
             - name: mariadb
               containerPort: {{ .Values.mariadb.service.port }}

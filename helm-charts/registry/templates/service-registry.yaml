@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "registry.fullname" . }}
+  name: {{ .Values.registry.name }}
   labels:
     {{- include "registry.labels" . | nindent 4 }}
 spec:
